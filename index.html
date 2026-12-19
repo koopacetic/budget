@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deficit Playground</title>
+  <meta name="description" content="An interactive federal budget playground using cited Treasury and CBO numbers: change spending and taxes and see the effect on the national debt.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <h1>Deficit Playground</h1>
+      <p class="lede">Switch policy ideas on and off. The national debt chart follows you as you scroll, so you can see every change land. Every number links to its source.</p>
+      <p class="lede-note"><b>CBO</b> = the <a href="https://www.cbo.gov/about/overview" target="_blank" rel="noopener">Congressional Budget Office</a>, Congress's nonpartisan budget scorekeeper. Its projections are the "baseline" (what happens under current law), and its "scores" estimate how much a policy would change deficits over 10 years.</p>
+      <details class="assumptions" id="assumptions">
+        <summary>Assumptions and caveats</summary>
+        <ul>
+          <li><label><input type="checkbox" id="opt-currentPolicy" checked> <b>Current policies continue.</b></label> Temporary 2025 tax breaks get extended when they expire: tips, overtime, the senior deduction and car-loan interest after 2028, and the $40K SALT cap in 2030. CRFB estimates this adds $1.9T through 2036 to CBO's current-law baseline. Untick to use CBO's current law. The "Let the 2025 law's temporary tax breaks expire" card is the lever that turns this off. <a href="https://www.crfb.org/blogs/debt-could-reach-131-gdp-under-alternative-scenario" target="_blank" rel="noopener">CRFB</a></li>
+          <li><label><input type="checkbox" id="opt-feedback" checked> <b>Interest-rate feedback.</b></label> Lower debt means slightly lower interest rates on all federal debt: CBO's rule is 2 basis points per point of debt-to-GDP. This adds a "Rate feedback" band to your plan. <a href="https://www.cbo.gov/system/files/2019-03/55018-Debt%20Rates%20WP.pdf" target="_blank" rel="noopener">CBO</a></li>
+          <li><label><input type="checkbox" id="opt-taxCurve" checked> <b>Diminishing returns on bigger tax hikes.</b></label> Sliders for income, corporate, capital-gains and VAT rates match CBO at its scored setting and raise less per point beyond it, as people and companies shift income. The elasticities are assumed: 0.25, 0.3, 0.7 and 0.1, within the research range. <a href="https://www.aeaweb.org/articles?id=10.1257/jel.50.1.3" target="_blank" rel="noopener">Saez, Slemrod &amp; Giertz</a></li>
+          <li><b>Ideas are scored separately.</b> CBO estimates each idea on its own. Ideas that overlap double-count when stacked, so the totals overstate combined savings: the corporate rate, the 21% floor and the minimum tax; the payroll cap, Social Security taper and chained CPI; and the "make your own fix" sliders with the matching ideas.</li>
+          <li><b>Other baseline assumptions:</b> tariffs as in effect on July 31, 2026 (after the Supreme Court ruling); no recession, war or disaster beyond what's already in CBO's numbers (see the stress tests further down). Growth effects of taxes and spending are not modeled beyond the interest-rate feedback.</li>
+          <li><b>Two time spans.</b> 2027–2036 follows CBO's detailed 10-year baseline, and each idea's savings add up to its CBO score over those years. 2037–2056 is calibrated to CBO's Long-Term Budget Outlook checkpoints: debt at 129% of GDP in 2040, 144% in 2046 and 175% ($168T) in 2056. Ideas continue past 2036 at their own pace: most grow with the economy, compounding cuts keep widening, and time-limited programs end. Treat 2037–2056 as an estimate. <a href="https://www.crfb.org/blogs/debt-rises-175-gdp-under-cbos-long-term-outlook" target="_blank" rel="noopener">CRFB on CBO's long-term outlook</a></li>
+        </ul>
+      </details>
+    </div>
+  </header>
+
+  <div class="controlbar" id="controlbar">
+    <div class="wrap controlbar-inner">
+      <label class="horizon">
+        <span>Show effects through</span>
+        <input type="range" id="horizon" min="2027" max="2056" step="1" value="2056">
+        <output id="horizonOut">FY2056</output>
+      </label>
+      <div class="bar-actions">
+        <details class="toc" id="toc">
+          <summary class="btn btn-ghost">Sections</summary>
+          <nav aria-label="Page sections">
+            <a href="#overview">Current proposed fixes</a>
+            <a href="#ideas">All fixes, card by card</a>
+            <a href="#acrossPanel">Make your own fix</a>
+            <a href="#myths">Why do anything?</a>
+            <a href="#risks">What if we do nothing?</a>
+            <a href="#tableSection">Projection table</a>
+            <a href="#method">How the math works &amp; citations</a>
+          </nav>
+        </details>
+        <button type="button" id="allOff" class="btn btn-ghost">All off</button>
+        <button type="button" id="reset" class="btn btn-ghost">Reset</button>
+        <button type="button" id="share" class="btn">Copy link</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="wrap layout">
+    <div class="controls-col">
+      <section class="panel glance" id="overview">
+        <h2>Current proposed fixes</h2>
+        <p class="sub">10-year size (2027–2036, before interest): CBO's estimate where one exists, * where it's this site's estimate at the default setting. Switch an idea on and the bar shows your setting: a hatched extension past the reference amount, or a faded remainder if you're below it. Click any idea to open its card.</p>
+        <div class="legend" id="glanceLegend"></div>
+        <div id="glance" class="chart"></div>
+      </section>
+
+      <div id="ideas"></div>
+
+      <section class="panel" id="acrossPanel">
+        <h2>Make your own fix</h2>
+        <p>Skip the named ideas and set the budget yourself. Every box in the flow chart has a slider: raise or cut each source of money and each kind of spending by a percentage from FY2027 on. The flow chart and the pinned debt chart both update as you go.</p>
+        <p class="sub" id="sankeySub">FY2026 actual, Treasury Monthly Treasury Statement.</p>
+        <div id="sankey" class="chart"></div>
+        <div class="fix-cols">
+          <div>
+            <h3>Money in</h3>
+            <div id="acrossIn" class="across"></div>
+          </div>
+          <div>
+            <h3>Money out</h3>
+            <div id="acrossOut" class="across"></div>
+            <p class="sub">Net interest ($1,052B in FY2026) has no slider: it follows from the debt, and it falls automatically as your changes shrink the debt.</p>
+          </div>
+        </div>
+        <p class="sub">These are blunt what-ifs. They ignore behavioral effects (a 10% higher tax rate doesn't raise 10% more revenue), and they stack on top of any ideas you've switched on above. <button type="button" class="linkbtn" id="resetFix">Reset these sliders</button></p>
+      </section>
+
+      <section class="panel" id="myths">
+        <h2>Why do anything? The case for leaving it alone, checked</h2>
+        <p class="sub">Arguments you'll hear for leaving the budget alone, checked against the numbers.</p>
+
+        <h3>"We'll grow out of it"</h3>
+        <p>Faster growth helps twice: more tax revenue, and a bigger economy to measure the debt against. CBO's rule of thumb is that 0.1 point faster productivity growth every year cuts 2027–2036 deficits by $317B. Slide to see how much faster growth would have to be.</p>
+        <div class="grow-ctl">
+          <label for="growSlider">Real growth above CBO's 1.8%/yr</label>
+          <input type="range" id="growSlider" min="0" max="2" step="0.1" value="0.5">
+          <output id="growOut"></output>
+        </div>
+        <div id="growChart" class="chart"></div>
+        <p class="grow-read" id="growRead" aria-live="polite"></p>
+        <p class="sub">Debt held by the public as % of GDP. CBO's rule of thumb is scaled linearly beyond 0.1 point, which is an extrapolation. CBO projects 1.8% a year after 2026.
+          History: debt fell from 106% of GDP in 1946 to 23% in 1974. Acalin and Ball find that growth alone would have left it at about 74%. Primary surpluses, surprise inflation and capped interest rates did most of the work. Sources: <a href="https://www.cbo.gov/publication/62257" target="_blank" rel="noopener">CBO rules of thumb</a> · <a href="https://www.imf.org/en/publications/wp/issues/2024/01/12/did-the-u-s-542865" target="_blank" rel="noopener">Acalin &amp; Ball (IMF)</a>.</p>
+
+        <div class="myth-cards">
+          <article class="myth">
+            <h4>"Just cut waste, fraud and abuse"</h4>
+            <p>GAO estimates $186B of improper payments in FY2025, $153B of them overpayments. Much of that is paperwork error, not theft. Stopping every overpayment would cover under 8% of the $1.99T deficit.</p>
+            <p><button type="button" class="linkbtn" data-jump="improper">Try it: the improper-payments card</button> · <a href="https://www.gao.gov/press-release/gao-reports-improper-payments-rose-estimated-186-billion-across-federal-government-fiscal-year-2025" target="_blank" rel="noopener">GAO</a></p>
+          </article>
+          <article class="myth">
+            <h4>"Deficits don't matter / we owe it to ourselves"</h4>
+            <p>About 31% of publicly held debt is owned by foreign investors ($9.2T of $30.1T, Dec 2025). Interest is now the third-largest item in the budget: $1,052B in FY2026, more than defense ($965B). CBO: rates 0.1 point higher than projected add about $379B to 2027–2036 deficits.</p>
+            <p><a href="https://www.everycrsreport.com/reports/RS22331.html" target="_blank" rel="noopener">CRS</a> · <a href="https://fiscaldata.treasury.gov/static-data/published-reports/mts/MonthlyTreasuryStatement_202609.pdf" target="_blank" rel="noopener">Treasury</a> · <a href="https://www.cbo.gov/publication/62257" target="_blank" rel="noopener">CBO</a> · <a href="https://en.wikipedia.org/wiki/Modern_Monetary_Theory" target="_blank" rel="noopener">Wikipedia: Modern monetary theory ↗</a></p>
+          </article>
+          <article class="myth">
+            <h4>"Tax cuts pay for themselves"</h4>
+            <p>CBO estimates the 2025 reconciliation act (OBBBA) adds $4.7T to deficits through 2035 even after counting its effects on economic growth and interest. Growth effects offset only part of the cost.</p>
+            <p><a href="https://www.crfb.org/papers/cbos-february-2026-budget-and-economic-outlook" target="_blank" rel="noopener">CRFB on CBO</a> · <a href="https://en.wikipedia.org/wiki/Laffer_curve" target="_blank" rel="noopener">Wikipedia: Laffer curve ↗</a></p>
+          </article>
+          <article class="myth">
+            <h4>"Mint a trillion-dollar platinum coin"</h4>
+            <p>A legal loophole lets the Treasury mint platinum coins of any face value. Depositing one at the Fed would let Treasury skip borrowing up to the debt limit. But the Fed's profits, which it sends to Treasury, would fall by about what the interest saved, so the consolidated government owes the same. It's a way around the debt limit, not a way to cut the debt.</p>
+            <p><a href="https://en.wikipedia.org/wiki/Trillion-dollar_coin" target="_blank" rel="noopener">Wikipedia: Trillion-dollar coin ↗</a></p>
+          </article>
+          <article class="myth">
+            <h4>"Just inflate it away"</h4>
+            <p>After WWII, surprise inflation and capped interest rates cut U.S. debt by an estimated 28 points of GDP (Acalin &amp; Ball). Today investors demand higher yields when inflation rises, and much of the debt rolls over within a few years, so inflation now raises interest costs quickly.</p>
+            <p><a href="https://www.imf.org/en/publications/wp/issues/2024/01/12/did-the-u-s-542865" target="_blank" rel="noopener">Acalin &amp; Ball (IMF)</a> · <a href="https://en.wikipedia.org/wiki/Financial_repression" target="_blank" rel="noopener">Wikipedia: Financial repression ↗</a></p>
+          </article>
+          <article class="myth">
+            <h4>What other countries actually did</h4>
+            <p><b>Canada (1995):</b> Program Review cut program spending across departments; federal debt fell from about 67% of GDP to under 30% by 2007–08. <b>Sweden (1997):</b> a spending ceiling and a 2%-of-GDP surplus target; debt fell from 69% to 50% of GDP by 2000. <b>Switzerland (2003):</b> a "debt brake" tying spending to revenue over the business cycle; debt fell from 56% to 33% of GDP by 2023.</p>
+            <p><button type="button" class="linkbtn" data-jump="spendRule">Try it: the spending-rule card</button> · <a href="https://bipartisanpolicy.org/issue-brief/fiscal-rules-international-strategies-for-managing-government-debt-and-deficits/" target="_blank" rel="noopener">BPC on fiscal rules</a> · <a href="https://www.instituteforgovernment.org.uk/sites/default/files/publications/Program%20Review.pdf" target="_blank" rel="noopener">Canada's Program Review</a> · <a href="https://link.springer.com/chapter/10.1007/978-3-031-91938-1_3" target="_blank" rel="noopener">Sweden &amp; Switzerland</a></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" id="risks">
+        <h2>What if we do nothing?</h2>
+        <p>Nothing breaks on a set date. The costs build gradually, and some risks are sudden. Here is what the projections and history say.</p>
+
+        <h3>1. Interest crowds out everything else</h3>
+        <p>Net interest was $1,052B in FY2026, already more than defense. In CBO's baseline it reaches $2.1T in 2036, about a quarter of all federal revenue, up from 9% in 2021. And that assumes interest rates stay where CBO projects. Slide to see what happens if they don't.</p>
+        <div class="grow-ctl">
+          <label for="rateSlider">Interest rates above CBO's projection</label>
+          <input type="range" id="rateSlider" min="0" max="2" step="0.1" value="1">
+          <output id="rateOut"></output>
+        </div>
+        <div id="rateChart" class="chart"></div>
+        <p class="grow-read" id="rateRead" aria-live="polite"></p>
+        <p class="sub">CBO's rule of thumb: rates 0.1 point higher than projected add about $379B to 2027–2036 deficits. That is CBO's largest sensitivity, because the whole debt gradually rolls over at the new rates. Scaled linearly here, which is an extrapolation for big shocks.
+          Sources: <a href="https://www.cbo.gov/publication/62257" target="_blank" rel="noopener">CBO</a> · <a href="https://higginsstrategy.com/studies/the-interest-bill/" target="_blank" rel="noopener">Higgins Strategy summary</a> · <a href="https://budget.house.gov/imo/media/doc/cbo_baseline_february_2026.pdf" target="_blank" rel="noopener">House Budget Committee</a>.</p>
+
+        <h3>2. Can foreign holders "call the bluff" and demand their money?</h3>
+        <div class="myth-cards">
+          <article class="myth">
+            <h4>No: Treasury bonds can't be cashed in early</h4>
+            <p>A Treasury bond is a promise to repay on a fixed date. No holder, foreign or domestic, can demand early repayment. A holder who wants out has to sell to another investor in the market. If many sell at once, prices fall and interest rates rise.</p>
+            <p><a href="https://en.wikipedia.org/wiki/United_States_Treasury_security" target="_blank" rel="noopener">Wikipedia: U.S. Treasury security ↗</a></p>
+          </article>
+          <article class="myth">
+            <h4>What they can do: stop buying</h4>
+            <p>About $9.3T, or 28–31% of debt held by the public, is foreign-owned. Japan holds $1.09T, the UK $945B and China $559B (Oct 2026), and China's holdings have fallen over the past year. Whenever bonds mature, Treasury has to find new buyers. If foreign buyers step back, it pays higher rates to attract others. That's the rate shock in the chart above.</p>
+            <p><a href="https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table5.html" target="_blank" rel="noopener">Treasury TIC data</a> · <a href="https://www.everycrsreport.com/reports/RS22331.html" target="_blank" rel="noopener">CRS</a></p>
+          </article>
+          <article class="myth">
+            <h4>Would China dumping its bonds sink us?</h4>
+            <p>China's $559B is about 1.7% of the $32.4T held by the public. A fire sale would push rates up and the dollar down for a while. China would also take losses on its own holdings and strengthen its currency, which hurts its exports. The bigger risk is slow: many buyers each demanding a bit more yield.</p>
+            <p><a href="https://en.wikipedia.org/wiki/National_debt_of_the_United_States" target="_blank" rel="noopener">Wikipedia: National debt of the U.S. ↗</a></p>
+          </article>
+        </div>
+
+        <h3>3. Cliffs already on the calendar</h3>
+        <div class="cliffs">
+          <div><b>Expired Dec 2025</b><span>Enhanced ACA premium subsidies lapsed; KFF estimated subsidized enrollees' premium payments would rise 114% on average. Reviving them would add to deficits.</span></div>
+          <div><b>Expired Sep 30, 2026</b><span>The 2021 infrastructure law's funding authorization ended. Highway and transit programs need new law.</span></div>
+          <div><b>FY2028</b><span>The Highway Trust Fund runs out of money (CBO). Without new money, highway spending is cut about 40%.</span></div>
+          <div><b>End of 2028</b><span>No tax on tips and overtime, the $6,000 senior deduction and car-loan interest deduction expire. Extending them is assumed in this site's baseline.</span></div>
+          <div><b>2030</b><span>The SALT deduction cap drops from about $40K back to $10K.</span></div>
+          <div><b>FY2032</b><span>The Social Security retirement trust fund runs out, and benefits are cut about 28% by law.</span></div>
+          <div><b>~2040</b><span>The Medicare hospital trust fund runs out (CRFB estimate under CBO's baseline).</span></div>
+          <div><b>Unfunded now</b><span>About $29B to replace munitions used against Iran (Pentagon), plus Golden Dome, which CBO estimates at $1.2T over 20 years.</span></div>
+        </div>
+        <p class="sub">Sources: <a href="https://www.crfb.org/papers/cbos-february-2026-budget-and-economic-outlook" target="_blank" rel="noopener">CRFB on CBO</a> · <a href="https://www.kff.org/affordable-care-act/aca-marketplace-premium-payments-would-more-than-double-on-average-next-year-if-enhanced-premium-tax-credits-expire/" target="_blank" rel="noopener">KFF</a> · <a href="https://www.asce.org/publications-and-news/civil-engineering-source/society-news/article/2026/09/30/iija-expiration-statement" target="_blank" rel="noopener">ASCE</a> · <a href="https://www.crfb.org/blogs/whats-one-big-beautiful-bill-act" target="_blank" rel="noopener">CRFB on OBBBA</a> · <a href="https://en.wikipedia.org/wiki/2026_Iran_war" target="_blank" rel="noopener">2026 Iran war</a> · <a href="https://www.cbo.gov/publication/62379" target="_blank" rel="noopener">CBO Golden Dome</a></p>
+
+        <h3>4. Stress tests: would we be ready?</h3>
+        <p>Past emergencies were paid for with borrowing. Here's how big they were, and what the next ones might cost. Each stress test below is an estimated event with a start year: its approximate date where one is known, otherwise 2028. Switch one on and it's flagged on the debt chart's timeline (⚑) and added to the debt.</p>
+        <div id="catChart" class="chart"></div>
+        <p class="sub">Federal cost of past emergencies and pending big-ticket items, in nominal dollars. Sources: <a href="https://www.everycrsreport.com/reports/RS22239.html" target="_blank" rel="noopener">CRS (Katrina, $62B in 2005 supplementals)</a> · <a href="https://cbo.gov/publication/44601" target="_blank" rel="noopener">CBO (2005 hurricanes, &gt;$100B)</a> · <a href="https://en.wikipedia.org/wiki/2026_Iran_war" target="_blank" rel="noopener">Pentagon via Wikipedia (Iran war, $48.3B)</a> · <a href="https://cbo.gov/publication/59919" target="_blank" rel="noopener">CBO (TARP net $31B)</a> · <a href="https://en.wikipedia.org/wiki/American_Recovery_and_Reinvestment_Act_of_2009" target="_blank" rel="noopener">2009 stimulus (~$831B, CBO)</a> · <a href="https://www.crfb.org/blogs/breaking-down-3-4-trillion-covid-relief" target="_blank" rel="noopener">CRFB (COVID relief, $3.4T)</a> · <a href="https://www.cbo.gov/publication/62379" target="_blank" rel="noopener">CBO (Golden Dome)</a> · <a href="https://infrastructurereportcard.org/wp-content/uploads/2025/03/Investment-Pays.pdf" target="_blank" rel="noopener">ASCE (infrastructure gap)</a>.</p>
+        <div class="cards" id="shocks"></div>
+
+        <h3>5. Other likely or possible outcomes</h3>
+        <div class="myth-cards">
+          <article class="myth">
+            <h4>Automatic Social Security cuts in 2032</h4>
+            <p>When the retirement trust fund runs out in FY2032, the law cuts retirement and survivor benefits about 28% across the board, unless Congress acts first. This is the most predictable "debt event" on the calendar.</p>
+            <p><button type="button" class="linkbtn" data-jump="ssTaper">See the Social Security taper card</button> · <a href="https://www.crfb.org/papers/cbos-february-2026-budget-and-economic-outlook" target="_blank" rel="noopener">CRFB on CBO</a></p>
+          </article>
+          <article class="myth">
+            <h4>Slower growth</h4>
+            <p>Government borrowing competes with private borrowers for savings ("crowding out"). Over time that means less private investment and lower incomes than otherwise. CBO's long-term projections build this effect in.</p>
+            <p><a href="https://en.wikipedia.org/wiki/Crowding_out_(economics)" target="_blank" rel="noopener">Wikipedia: Crowding out ↗</a></p>
+          </article>
+          <article class="myth">
+            <h4>Less room for the next emergency</h4>
+            <p>Debt held by the public rose from $16.8T to $21.0T in FY2020 alone, mostly for the pandemic response. Starting the next recession or war with debt over 100% of GDP, instead of about 35% as in 2007, leaves less room to respond.</p>
+            <p><a href="https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/debt-to-the-penny" target="_blank" rel="noopener">Treasury debt data</a></p>
+          </article>
+          <article class="myth">
+            <h4>Downgrades and sudden market scares</h4>
+            <p>Moody's removed the last AAA rating on U.S. debt in May 2025. In the UK in September 2022, an unfunded tax-cut plan sent government bond yields soaring within days, and the Bank of England had to step in. The plan was reversed and the prime minister resigned. It shows how fast markets can turn on a large economy.</p>
+            <p><a href="https://en.wikipedia.org/wiki/September_2022_United_Kingdom_mini-budget" target="_blank" rel="noopener">Wikipedia: UK mini-budget crisis ↗</a> · <a href="https://en.wikipedia.org/wiki/United_States_federal_government_credit-rating_downgrades" target="_blank" rel="noopener">Wikipedia: U.S. credit-rating downgrades ↗</a></p>
+          </article>
+          <article class="myth">
+            <h4>Debt-limit standoffs</h4>
+            <p>Congress must periodically raise the legal borrowing limit. Standoffs in 2011 and 2023 pushed the U.S. close to missing payments it already owes. A real default on Treasury debt would shake the world's benchmark "safe" asset.</p>
+            <p><a href="https://en.wikipedia.org/wiki/United_States_debt_ceiling" target="_blank" rel="noopener">Wikipedia: U.S. debt ceiling ↗</a></p>
+          </article>
+          <article class="myth">
+            <h4>The quiet option: inflation</h4>
+            <p>Governments under debt pressure are tempted to lean on their central bank. Inflation shrinks the real value of existing debt but acts like a tax on savers and wages. Markets punish it with higher rates on new borrowing.</p>
+            <p><a href="https://en.wikipedia.org/wiki/Fiscal_dominance" target="_blank" rel="noopener">Wikipedia: Fiscal dominance ↗</a></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" id="tableSection">
+        <h2>Projection table</h2>
+        <p class="sub">The numbers behind the debt chart. Dollar amounts in billions.</p>
+        <div class="tablewrap"><table id="table"></table></div>
+      </section>
+
+      <section class="panel method" id="method">
+        <h2>How the math works, and citations</h2>
+        <ol>
+          <li><b>FY2026 actuals.</b> Receipts and outlays come from Treasury's final FY2026 Monthly Treasury Statement, Table 9. The $1,992B deficit matches CBO's $1,993B.</li>
+          <li><b>History.</b> Debt held by the public on the last day of each fiscal year, from Treasury's Debt to the Penny.</li>
+          <li><b>Baseline.</b> Annual deficits for 2027–2036 are CBO's February 2026 deficit-to-GDP ratios multiplied by nominal GDP. GDP grows at the constant rate implied by CBO's 2026 and 2036 GDP levels, about 4.07% a year. Summed for 2026–2035, the result is within 1% of CBO's published $23.1T. On top of that sits CBO's July 2026 tariff update: deficits $0.9T higher, of which $0.7T is primary and $0.2T is interest. Debt is FY2026 actual debt plus each year's deficit.</li>
+          <li><b>2037–2056.</b> GDP grows at the rate implied by CBO's 2036 and 2056 levels (about 3.65% a year; 2056 GDP ≈ $95.6T, from CBO's $8.7T deficit = 9.1% of GDP). For each stretch between CBO's debt checkpoints (2036, 2040, 2046, 2056), the deficit ratio is solved so debt lands exactly on the next checkpoint: 6.6%, 7.3% and 8.7% of GDP. The result: $168T of debt in 2056, matching CBO, and a 2056 deficit of $8.3T against CBO's $8.7T. The interest rate on debt rises from 3.97% to 4.15%, CBO's 2056 interest (6.9% of GDP) divided by debt. The tariff and current-policy adjustments keep growing with GDP.</li>
+          <li><b>Ideas after 2036.</b> CBO scores cover 10 years. After 2036 each idea follows its own logic: revenue ideas grow with the economy; cuts that compound (federal pay, chained CPI, Medicaid caps, spending rule) keep widening; the retirement-age increase grows to an estimated 12% of Social Security spending by 2056 as more retirees are affected; Golden Dome lasts 20 years and the infrastructure push 10. The "grow out of it" and interest-rate charts stay at 2036 because CBO's rules of thumb only cover those years.</li>
+          <li><b>Your changes.</b> Each idea yields a yearly stream of primary savings that sums to CBO's 10-year score at its default setting. Its timing follows the option's phase-in: tied to GDP, ramped, or for the retirement-age option fitted to CBO's published year-by-year points. Sliders scale CBO's score linearly. That is an approximation; CBO notes that larger tax increases raise less per point. A later start year shifts the stream: each year keeps its size relative to the economy, and whatever moves past 2036 drops out.</li>
+          <li><b>Interest.</b> Each change also lowers (or raises) debt, which saves (or costs) interest at the average rate on federal debt. That rate is interpolated from 3.30% in 2026 to 3.97% in 2036, which is CBO net interest divided by debt. Changes add together exactly: <code>debtChange[t] = debtChange[t−1] × (1 + r[t]) + primarySavings[t]</code>. This rate is conservative. Compounding CBO's $0.7T tariff loss at these rates gives $0.12T of interest, against CBO's $0.2T (which also covers interest on tariff refunds).</li>
+          <li><b>Corporate 21% floor.</b> ITEP's 342 consistently profitable companies paid 14.1% of U.S. profits in 2018–2022. A full 21% would have meant $275B more, or 49% more tax. That ratio is applied to projected corporate receipts: 40% of receipts (those companies' share of collections) or 100% as an upper bound. This is a static estimate, not a CBO score.</li>
+          <li><b>IRS enforcement.</b> Extra funding is a cost. Revenue is funding × return per dollar. CBO's average return on new enforcement money is about $2.50 per $1, which reproduces its 2021 estimate: about $80B of funding, about $200B of revenue, $120B net. Higher returns are selectable. For scale, the tax gap was $606B in tax year 2022, after enforcement.</li>
+          <li><b>Older and rough scores.</b> Four ideas use CBO's December 2024 scores for 2025–2034: carried interest, capital gains, chained CPI, and the carbon tax. They are scaled ×1.083, the ratio of nominal GDP between the two windows, and marked "window-shifted". The corporate minimum-tax slider scales JCT's 2022 score of the 15% minimum tax per point and is a rough estimate.</li>
+          <li><b>Not modeled.</b> Economic feedback (CBO's "dynamic" effects), interactions between options (CBO scores each one alone, so stacking similar options overstates savings), and anything after 2036. Popularity labels are a rough editorial read of public polling, not measured scores.</li>
+        </ol>
+        <p class="sub">The model's arithmetic is checked against CBO checkpoints by <code>node tests/check.js</code>.</p>
+        <h3>Sources</h3>
+        <ul id="sources" class="sources"></ul>
+      </section>
+      <footer class="foot">Numbers as of December 2026. Not affiliated with CBO or Treasury.</footer>
+    </div>
+
+    <aside class="results" id="results" aria-label="Debt results">
+      <figure class="panel" id="debtFig">
+        <figcaption class="debt-head">
+          <div>
+            <h2>Debt held by the public</h2>
+            <p class="summary" id="summaryLine" aria-live="polite"></p>
+          </div>
+          <button type="button" class="caret" id="caret" aria-expanded="true" aria-controls="debtFig" title="Shrink or expand">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="caret-lbl">Shrink</span>
+          </button>
+        </figcaption>
+        <div class="tiles" id="tiles"></div>
+        <p class="sub expand-only">Treasury actuals to 2026, then the CBO baseline. Bands are your changes: <span class="key key-save"></span> lower debt, <span class="key key-cost"></span> higher debt.</p>
+        <div id="debt" class="chart"></div>
+        <div id="debtLegend" class="debt-legend" aria-label="Changes shown on the chart"></div>
+        <div id="debtTip" class="tooltip" role="status" hidden></div>
+      </figure>
+    </aside>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12.3/dist/d3-sankey.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
